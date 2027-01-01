@@ -1,0 +1,41 @@
+name: ZORK MIC
+on: workflow_dispatch
+permissions: {contents: write, pages: write, id-token: write}
+jobs:
+ zork:
+  runs-on: ubuntu-latest
+  environment: github-pages
+  env:
+   ZORK_PASS: ${{ secrets.ZORK_PASS }}
+   GH_TOKEN: ${{ github.token }}
+   V: 0
+  steps:
+  - uses: actions/checkout@v4
+  - run: |
+     W=.github/workflows
+     tar xzf kit.bin
+     sed -n '/ s=open/,/ open(/p' $W/zork3.yml | sed 's/^ *//' > p.py
+     cat >> p.py <<'X'
+     import hashlib as h,glob
+     F=sorted(glob.glob('zork-?.bin'))
+     b=b''.join(open(f,'rb').read() for f in F)
+     assert h.sha256(b).hexdigest()==open('zork-check.txt').read().strip()
+     j=b"""<script>window.PRE&&(()=>{let n=0,q=0,d=0,t=setInterval(()=>{let z=window.ZT,v,T;if(!z||z.ready<15||!z.me.eye)return;v=z.VO;T=TUT;if(!v.g){let M=(s,c)=>z.BTM.msg(s,c,4),f=v.flip,k=T.tick;v.g=()=>{if(q)return;q=1;v.asked=0;M('PRESS ALLOW TO TALK TO FRIENDS','#ffe9a8');setTimeout(()=>{q=0;d=1},25e3);v.ask().then(o=>{q=0;d=1;M(o?'MIC ON':'MIC OFF. CLICK THE LEFT STICK TO TRY AGAIN',o?'#a8ffb8':'#ff8a7a')})};v.flip=()=>{!v.mic&&sess?v.g():f.call(v)};T.tick=(...a)=>{if(d||T.on)k.apply(T,a)}}n=!sess||z.SAFE.up?0:n+1;if(n>4){clearInterval(t);v.mic?d=1:v.g()}},250)})()</script>"""
+     b=b.replace(b'</script>',b'</script>'+j,1)
+     for f in F: open(f,'wb').close()
+     open(F[0],'wb').write(b)
+     open('zork-check.txt','w').write(h.sha256(b).hexdigest())
+     X
+     python3 p.py
+     sed -n '/cat > fix/,/  BT=/p' $W/zork2.yml | sed 's/^ \{10\}//' > a.sh
+     . ./a.sh
+     echo '"$B/aapt2" dump permissions app-release-signed.apk | grep RECORD_AUDIO' >> look.sh
+     sed -i 's/VER=.*10))$/VER=$V/; s/"appVersionName"/"enableMicrophone":true,&/; s/"v$VER" zork/"v$VER" $N/; s/^  gh rel/  mv zork.apk $N.apk\n&/' build.sh
+     bash build.sh site
+  - uses: actions/upload-artifact@v4
+    with: {name: github-pages, path: "${{ runner.temp }}/artifact.tar"}
+  - uses: actions/deploy-pages@v4
+  - run: |
+     R=$((GITHUB_RUN_NUMBER*2+11))
+     V=$R N=ALPHA bash build.sh app
+     V=$((R+1)) N=STORE bash build.sh app
