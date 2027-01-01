@@ -1,0 +1,40 @@
+name: ZORK 2
+on: workflow_dispatch
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  zork:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    env:
+      ZORK_PASS: ${{ secrets.ZORK_PASS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          tar xzf kit.bin
+          cat > fix.sh <<'X'
+          M=app/src/main/AndroidManifest.xml; G=app/build.gradle
+          grep -q installLocation $M || sed -i '0,/<manifest/s/<manifest/<manifest android:installLocation="auto"/' $M
+          sed -i '/versionName/d' $G
+          sed -i "0,/versionCode.*/s/versionCode.*/&\n        versionName \"$1\"/" $G
+          grep -n 'versionCode\|versionName' $G
+          X
+          cat > look.sh <<'X'
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/aapt2" dump badging app-release-signed.apk | head -1 | tee v.txt
+          grep -q "versionName='1" v.txt || { echo "::error::Still no version name. Show this to Claude."; exit 1; }
+          X
+          sed -i 's/^OWNER=\(.*\) VER=.*$/OWNER=\1 VER=$((GITHUB_RUN_NUMBER+10))/' build.sh
+          sed -i 's/"appVersionName"/"appVersion":"1.0.$VER","appVersionName"/' build.sh
+          sed -i '/^  bubblewrap update/a\  bash ../fix.sh "1.0.$VER"' build.sh
+          sed -i 's/^  BT=.*mv app-release-signed.apk/  bash ..\/look.sh; &/' build.sh
+          bash build.sh site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+      - uses: actions/deploy-pages@v4
+      - run: bash build.sh app
