@@ -1,0 +1,34 @@
+name: ZORK MIC 2
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+ zork:
+  runs-on: ubuntu-latest
+  env:
+   ZORK_PASS: ${{ secrets.ZORK_PASS }}
+   GH_TOKEN: ${{ github.token }}
+  steps:
+  - uses: actions/checkout@v4
+  - run: |
+     tar xzf kit.bin
+     sed -n '/cat > fix/,/  BT=/p' .github/workflows/zork2.yml | sed 's/^ \{10\}//' > a.sh
+     . ./a.sh
+     cat >> fix.sh <<'X'
+     python3 - <<'Y'
+     import glob
+     def f(n,a,b):
+       p=glob.glob('app/**/'+n,recursive=True)[0]; s=open(p).read(); assert a in s,n
+       open(p,'w').write(s.replace(a,a+b,1))
+     P='com.meta.androidbrowserhelper.horizonpermissions'
+     f('build.gradle','\ndependencies {',"\n implementation '"+P.replace('.horizonp',':horizonp')+":1.0.0'")
+     f('DelegationService.java','super.onCreate();',' registerExtraCommandHandler(new '+P+'.PermissionRequestExtraCommandHandler());')
+     M='"android.permission.RECORD_AUDIO"'
+     f('LauncherActivity.java','super.onCreate(savedInstanceState);',' if(!mic())requestPermissions(new String[]{'+M+'},7);')
+     f('LauncherActivity.java','trusted.LauncherActivity {',' static boolean asked; boolean mic(){return asked||checkSelfPermission('+M+')==0;} protected boolean shouldLaunchImmediately(){return mic();} public void onRequestPermissionsResult(int a,String[] b,int[] c){asked=true;recreate();}')
+     Y
+     X
+     echo 'unzip -p app-release-signed.apk classes.dex | grep -aq horizonpermissions/PermissionRequestActivity' >> look.sh
+     sed -i 's/VER=.*10))$/VER=$V/; s/"appVersionName"/"enableMicrophone":true,&/; s/"v$VER" zork/"v$VER" $N/; s/^  gh rel/  mv zork.apk $N.apk\n&/' build.sh
+     R=$((GITHUB_RUN_NUMBER*2+13))
+     V=$R N=ALPHA2 bash build.sh app
+     V=$((R+1)) N=STORE2 bash build.sh app
