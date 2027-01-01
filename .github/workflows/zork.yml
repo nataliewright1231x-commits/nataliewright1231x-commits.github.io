@@ -1,0 +1,22 @@
+name: ZORK
+on: workflow_dispatch
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  zork:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    env:
+      ZORK_PASS: ${{ secrets.ZORK_PASS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: tar xzf kit.bin && bash build.sh site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+      - uses: actions/deploy-pages@v4
+      - run: bash build.sh app
